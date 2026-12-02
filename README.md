@@ -2,6 +2,8 @@
 
 A single-page, client-side dashboard for organizing manual bug bounty work: programs & scope, a manual testing playbook (checklists by vuln class), a findings log with a built-in CVSS 3.1 severity calculator, and a report-draft generator. Optionally calls the Gemini API (using a key you supply in the browser) to suggest which playbook areas to prioritize for a given program's scope.
 
+<https://khabibullaevmurodilla.github.io/bugbounty/>
+
 **This tool does not scan or exploit anything automatically.** All testing is manual; the playbook and AI assistant only help you plan and stay organized.
 
 ## Running it
@@ -18,9 +20,9 @@ Just open `index.html` in a browser, or serve the folder with GitHub Pages (see 
 
 ```bash
 # from this folder
-git remote add origin https://github.com/<your-username>/<your-repo>.git
+git remote add origin https://github.com/khabibullaevmurodilla/bugbounty.git
 git branch -M main
 git push -u origin main
 ```
 
-Then on GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: main, folder: / (root)**. Your dashboard will be live at `https://<your-username>.github.io/<your-repo>/` within a minute or two.
+Then on GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: main, folder: / (root)**. Your dashboard will be live at `https://khabibullaevmurodilla.github.io/bugbounty/` within a minute or two.
