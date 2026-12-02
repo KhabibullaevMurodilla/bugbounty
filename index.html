@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bounty Workflow Dashboard</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131722; --panel2:#171c28; --border:#232a3b;
+    --text:#e6e9ef; --muted:#8b93a7; --accent:#5b8cff; --accent2:#8b5cf6;
+    --crit:#ef4444; --high:#f97316; --med:#eab308; --low:#22c55e; --info:#38bdf8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  .app{display:flex; min-height:100vh;}
+  nav{
+    width:220px; flex-shrink:0; background:var(--panel); border-right:1px solid var(--border);
+    padding:20px 12px; position:sticky; top:0; height:100vh; overflow-y:auto;
+  }
+  .brand{font-weight:700; font-size:15px; padding:0 10px 18px; letter-spacing:.3px; color:var(--text);}
+  .brand span{color:var(--accent);}
+  .navitem{
+    display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px;
+    cursor:pointer; color:var(--muted); font-size:14px; margin-bottom:2px; transition:.15s;
+  }
+  .navitem:hover{background:var(--panel2); color:var(--text);}
+  .navitem.active{background:var(--panel2); color:var(--text); box-shadow:inset 3px 0 0 var(--accent);}
+  .navitem .ic{width:18px; text-align:center; opacity:.9;}
+  main{flex:1; padding:28px 36px; max-width:1100px;}
+  h1{font-size:20px; margin:0 0 4px;}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:24px;}
+  .card{
+    background:var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding:18px 20px; margin-bottom:16px;
+  }
+  .card h3{margin:0 0 12px; font-size:14px; color:var(--text); display:flex; align-items:center; justify-content:space-between;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px;}
+  .stat{background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:14px 16px;}
+  .stat .n{font-size:24px; font-weight:700;}
+  .stat .l{font-size:12px; color:var(--muted); margin-top:2px;}
+  label{display:block; font-size:12px; color:var(--muted); margin:10px 0 4px;}
+  input[type=text], input[type=url], textarea, select{
+    width:100%; background:var(--bg); border:1px solid var(--border); color:var(--text);
+    padding:9px 10px; border-radius:7px; font-size:13px; font-family:inherit;
+  }
+  textarea{min-height:70px; resize:vertical; font-family:var(--mono); font-size:12px;}
+  .row{display:flex; gap:10px; flex-wrap:wrap;}
+  .row > *{flex:1; min-width:140px;}
+  button{
+    background:var(--accent); color:#fff; border:none; padding:9px 16px; border-radius:7px;
+    font-size:13px; cursor:pointer; font-weight:600;
+  }
+  button.secondary{background:var(--panel2); border:1px solid var(--border); color:var(--text);}
+  button.ghost{background:transparent; border:1px solid var(--border); color:var(--muted); padding:6px 10px; font-size:12px;}
+  button.danger{background:transparent; border:1px solid #7f1d1d; color:#fca5a5; padding:6px 10px; font-size:12px;}
+  .btnbar{display:flex; gap:8px; margin-top:12px; flex-wrap:wrap;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; color:var(--muted); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:.04em; padding:8px 10px; border-bottom:1px solid var(--border);}
+  td{padding:10px; border-bottom:1px solid var(--border); vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  .badge{display:inline-block; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:700; letter-spacing:.02em;}
+  .b-crit{background:rgba(239,68,68,.15); color:var(--crit); border:1px solid rgba(239,68,68,.3);}
+  .b-high{background:rgba(249,115,22,.15); color:var(--high); border:1px solid rgba(249,115,22,.3);}
+  .b-med{background:rgba(234,179,8,.15); color:var(--med); border:1px solid rgba(234,179,8,.3);}
+  .b-low{background:rgba(34,197,94,.15); color:var(--low); border:1px solid rgba(34,197,94,.3);}
+  .b-info{background:rgba(56,189,248,.15); color:var(--info); border:1px solid rgba(56,189,248,.3);}
+  .b-status{background:var(--panel2); color:var(--muted); border:1px solid var(--border);}
+  .empty{color:var(--muted); font-size:13px; padding:24px; text-align:center;}
+  .cat{border:1px solid var(--border); border-radius:10px; margin-bottom:12px; overflow:hidden;}
+  .cat-head{background:var(--panel2); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;}
+  .cat-head b{font-size:13px;}
+  .cat-head .prog{font-size:11px; color:var(--muted);}
+  .cat-body{padding:4px 16px 14px; display:none;}
+  .cat-body.open{display:block;}
+  .item{display:flex; gap:10px; padding:10px 0; border-top:1px solid var(--border);}
+  .item:first-child{border-top:none;}
+  .item input[type=checkbox]{margin-top:3px; width:16px; height:16px; accent-color:var(--accent); flex-shrink:0;}
+  .item-body{flex:1;}
+  .item-title{font-size:13px; font-weight:600; margin-bottom:2px;}
+  .item-desc{font-size:12.5px; color:var(--muted); line-height:1.5;}
+  .item-desc b.where{color:#c7cbe0;}
+  .item textarea.note{margin-top:6px; min-height:40px; font-family:inherit;}
+  .pill-row{display:flex; gap:6px; flex-wrap:wrap; margin:8px 0;}
+  .pill{padding:5px 11px; border-radius:20px; font-size:11.5px; border:1px solid var(--border); background:var(--panel2); color:var(--muted); cursor:pointer;}
+  .pill.sel{background:var(--accent); color:#fff; border-color:var(--accent);}
+  .two-col{display:grid; grid-template-columns:1fr 1fr; gap:20px;}
+  @media (max-width:900px){.two-col{grid-template-columns:1fr;}}
+  .score-box{text-align:center; padding:18px;}
+  .score-num{font-size:40px; font-weight:800;}
+  .score-label{font-size:13px; letter-spacing:.05em; text-transform:uppercase; margin-top:4px;}
+  pre.report{
+    background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:16px;
+    font-family:var(--mono); font-size:12px; white-space:pre-wrap; line-height:1.6; max-height:500px; overflow-y:auto;
+  }
+  .hint{font-size:11.5px; color:var(--muted); margin-top:4px;}
+  .section-title{font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:18px 0 8px; font-weight:700;}
+  .findrow{cursor:pointer;}
+  .findrow:hover{background:var(--panel2);}
+  .toast{
+    position:fixed; bottom:20px; right:20px; background:var(--panel2); border:1px solid var(--border);
+    padding:10px 16px; border-radius:8px; font-size:13px; opacity:0; transform:translateY(10px);
+    transition:.25s; pointer-events:none;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+  .closebtn{background:transparent; border:none; color:var(--muted); font-size:18px; cursor:pointer; padding:0 4px;}
+  .modal-bg{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:flex-start; justify-content:center; padding:40px 20px; overflow-y:auto; z-index:50;}
+  .modal-bg.open{display:flex;}
+  .modal{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:22px; width:100%; max-width:640px;}
+  .modal h3{margin-top:0;}
+  .warn{background:rgba(234,179,8,.1); border:1px solid rgba(234,179,8,.3); color:#fde68a; padding:10px 14px; border-radius:8px; font-size:12.5px; margin-bottom:16px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <div class="brand">⟡ <span>Bounty</span>Desk</div>
+    <div class="navitem active" data-tab="overview"><span class="ic">◆</span> Overview</div>
+    <div class="navitem" data-tab="programs"><span class="ic">▣</span> Programs & Scope</div>
+    <div class="navitem" data-tab="playbook"><span class="ic">☑</span> Testing Playbook</div>
+    <div class="navitem" data-tab="findings"><span class="ic">▲</span> Findings</div>
+    <div class="navitem" data-tab="reports"><span class="ic">▤</span> Report Builder</div>
+  </nav>
+  <main>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview">
+      <h1>Overview</h1>
+      <div class="sub">Manual testing workflow tracker — this tool does not scan or probe targets for you. You identify issues by hand using the playbook; it helps you stay organized, prioritize, and write reports that hold up.</div>
+      <div class="grid" id="statGrid"></div>
+      <div class="card" style="margin-top:16px;">
+        <h3>Suggested flow</h3>
+        <div class="sub" style="margin:0;">1. Add a program & its in-scope assets &nbsp;→&nbsp; 2. Work the Testing Playbook against an asset &nbsp;→&nbsp; 3. Log anything suspicious as a Finding &nbsp;→&nbsp; 4. Score severity &nbsp;→&nbsp; 5. Generate the report for confirmed, critical-first findings</div>
+      </div>
+    </section>
+
+    <!-- PROGRAMS -->
+    <section id="tab-programs" style="display:none;">
+      <h1>Programs & Scope</h1>
+      <div class="sub">Keep scope and policy notes handy — always re-check a program's policy before testing, especially around automated tools.</div>
+
+      <div class="card">
+        <h3>AI Planning Assistant (optional)</h3>
+        <div class="warn">Your API key is stored only in this browser's local storage — it is never written into the page's files or committed anywhere. Calls go straight from your browser to Google's Gemini API using your key and your quota. Don't paste a key into this field on a shared/public computer, and don't commit a key into your GitHub repo.</div>
+        <div class="row">
+          <div><label>Gemini API key</label><input type="text" id="geminiKey" placeholder="AIza..." autocomplete="off"></div>
+          <div><label>Model</label><input type="text" id="geminiModel" placeholder="gemini-2.0-flash"></div>
+        </div>
+        <div class="hint">Get a key at Google AI Studio. Model names change over time — if generation fails with a "model not found" error, check the current model id there and update this field.</div>
+        <div class="btnbar"><button class="secondary" onclick="saveSettings()">Save key & model</button></div>
+      </div>
+
+      <div class="card">
+        <h3>Add a program</h3>
+        <div class="row">
+          <div><label>Program name</label><input type="text" id="pName" placeholder="e.g. Acme Corp"></div>
+          <div><label>HackerOne URL</label><input type="url" id="pUrl" placeholder="https://hackerone.com/..."></div>
+        </div>
+        <label>In-scope assets (one per line)</label>
+        <textarea id="pScope" placeholder="*.acme.com&#10;api.acme.com&#10;app.acme.com/mobile-api"></textarea>
+        <label>Out-of-scope / restrictions</label>
+        <textarea id="pOut" placeholder="Excludes: status.acme.com&#10;No automated scanning without prior approval&#10;No testing against production payment flows"></textarea>
+        <label>Reward range / notes</label>
+        <input type="text" id="pReward" placeholder="e.g. Critical $5k-10k, High $1k-3k">
+        <div class="btnbar"><button onclick="addProgram()">Add Program</button></div>
+      </div>
+      <div class="section-title">Your programs</div>
+      <div id="programList"></div>
+    </section>
+
+    <!-- PLAYBOOK -->
+    <section id="tab-playbook" style="display:none;">
+      <h1>Testing Playbook</h1>
+      <div class="sub">A manual testing checklist by vulnerability class. Check items off as you go — your progress and notes are saved automatically. This guides where to look and what a positive result looks like; you perform every test yourself.</div>
+      <div id="playbookList"></div>
+    </section>
+
+    <!-- FINDINGS -->
+    <section id="tab-findings" style="display:none;">
+      <h1>Findings</h1>
+      <div class="sub">Log anything you find during manual testing. Score it, then move confirmed ones to the Report Builder.</div>
+      <div class="card">
+        <h3 id="findFormTitle">Log a finding</h3>
+        <div class="row">
+          <div><label>Title</label><input type="text" id="fTitle" placeholder="e.g. IDOR on /api/orders/:id exposes other users' orders"></div>
+          <div><label>Program</label><select id="fProgram"></select></div>
+        </div>
+        <div class="row">
+          <div><label>Affected asset / endpoint</label><input type="text" id="fAsset" placeholder="https://api.acme.com/v1/orders/{id}"></div>
+          <div><label>Vulnerability class</label>
+            <select id="fClass">
+              <option>IDOR / Broken Access Control</option>
+              <option>Authentication / Session</option>
+              <option>Cross-Site Scripting (XSS)</option>
+              <option>SSRF</option>
+              <option>Business Logic</option>
+              <option>Information Disclosure</option>
+              <option>Injection (SQLi/Command/etc.)</option>
+              <option>Other</option>
+            </select>
+          </div>
+        </div>
+        <label>Summary</label>
+        <textarea id="fSummary" placeholder="One or two sentences: what's wrong and why it matters."></textarea>
+        <label>Steps to reproduce</label>
+        <textarea id="fSteps" placeholder="1. Log in as user A...&#10;2. Note the order ID in the URL...&#10;3. Log in as user B, request the same order ID...&#10;4. Observe user A's order data is returned."></textarea>
+        <label>Impact</label>
+        <textarea id="fImpact" placeholder="What could an attacker actually do with this? Who is affected, at what scale?"></textarea>
+        <label>Evidence / notes (requests, screenshots you have saved elsewhere, etc.)</label>
+        <textarea id="fEvidence"></textarea>
+
+        <div class="section-title">Severity (CVSS 3.1 base)</div>
+        <div class="two-col">
+          <div>
+            <label>Attack Vector</label>
+            <div class="pill-row" data-metric="AV">
+              <div class="pill" data-v="N">Network</div><div class="pill" data-v="A">Adjacent</div>
+              <div class="pill" data-v="L">Local</div><div class="pill" data-v="P">Physical</div>
+            </div>
+            <label>Attack Complexity</label>
+            <div class="pill-row" data-metric="AC"><div class="pill" data-v="L">Low</div><div class="pill" data-v="H">High</div></div>
+            <label>Privileges Required</label>
+            <div class="pill-row" data-metric="PR"><div class="pill" data-v="N">None</div><div class="pill" data-v="L">Low</div><div class="pill" data-v="H">High</div></div>
+            <label>User Interaction</label>
+            <div class="pill-row" data-metric="UI"><div class="pill" data-v="N">None</div><div class="pill" data-v="R">Required</div></div>
+            <label>Scope</label>
+            <div class="pill-row" data-metric="S"><div class="pill" data-v="U">Unchanged</div><div class="pill" data-v="C">Changed</div></div>
+          </div>
+          <div>
+            <label>Confidentiality Impact</label>
+            <div class="pill-row" data-metric="C"><div class="pill" data-v="H">High</div><div class="pill" data-v="L">Low</div><div class="pill" data-v="N">None</div></div>
+            <label>Integrity Impact</label>
+            <div class="pill-row" data-metric="I"><div class="pill" data-v="H">High</div><div class="pill" data-v="L">Low</div><div class="pill" data-v="N">None</div></div>
+            <label>Availability Impact</label>
+            <div class="pill-row" data-metric="A"><div class="pill" data-v="H">High</div><div class="pill" data-v="L">Low</div><div class="pill" data-v="N">None</div></div>
+            <div class="card score-box" style="margin-top:14px;">
+              <div class="score-num" id="scoreNum">—</div>
+              <div class="score-label" id="scoreLabel">Select all metrics</div>
+              <div class="hint" id="scoreVector"></div>
+            </div>
+          </div>
+        </div>
+
+        <label>Status</label>
+        <select id="fStatus">
+          <option>Investigating</option>
+          <option>Confirmed</option>
+          <option>Reported</option>
+          <option>Triaged</option>
+          <option>Resolved / Paid</option>
+          <option>Duplicate / Informative</option>
+        </select>
+
+        <div class="btnbar">
+          <button onclick="saveFinding()">Save Finding</button>
+          <button class="secondary" onclick="resetFindingForm()">Clear Form</button>
+        </div>
+      </div>
+
+      <div class="section-title">Logged findings (critical/high first)</div>
+      <div id="findingList"></div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="tab-reports" style="display:none;">
+      <h1>Report Builder</h1>
+      <div class="sub">Pick a confirmed finding to generate a clean HackerOne-style report draft.</div>
+      <div class="card">
+        <label>Choose finding</label>
+        <select id="rFindingSelect" onchange="renderReport()"></select>
+      </div>
+      <div class="card" id="reportCard" style="display:none;">
+        <h3>Report draft <button class="ghost" onclick="copyReport()">Copy to clipboard</button></h3>
+        <pre class="report" id="reportOutput"></pre>
+      </div>
+    </section>
+
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- storage helpers ---------- */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(window._tt); window._tt = setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+/* ---------- nav ---------- */
+document.querySelectorAll('.navitem').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    document.querySelectorAll('.navitem').forEach(n=>n.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelectorAll('main > section').forEach(s=>s.style.display='none');
+    document.getElementById('tab-'+el.dataset.tab).style.display='block';
+    if(el.dataset.tab==='overview') renderOverview();
+    if(el.dataset.tab==='reports') populateReportSelect();
+  });
+});
+
+/* ---------- PROGRAMS ---------- */
+let programs = LS.get('bb_programs', []);
+function addProgram(){
+  const name = document.getElementById('pName').value.trim();
+  if(!name){ toast('Program name required'); return; }
+  programs.push({
+    id: uid(), name,
+    url: document.getElementById('pUrl').value.trim(),
+    scope: document.getElementById('pScope').value.trim(),
+    out: document.getElementById('pOut').value.trim(),
+    reward: document.getElementById('pReward').value.trim()
+  });
+  LS.set('bb_programs', programs);
+  ['pName','pUrl','pScope','pOut','pReward'].forEach(id=>document.getElementById(id).value='');
+  renderPrograms(); populateProgramSelect(); toast('Program added');
+}
+function deleteProgram(id){
+  if(!confirm('Delete this program?')) return;
+  programs = programs.filter(p=>p.id!==id);
+  LS.set('bb_programs', programs);
+  renderPrograms(); populateProgramSelect();
+}
+function renderPrograms(){
+  const el = document.getElementById('programList');
+  if(!programs.length){ el.innerHTML = '<div class="empty">No programs yet — add one above.</div>'; return; }
+  el.innerHTML = programs.map(p=>`
+    <div class="card">
+      <h3>${esc(p.name)} <button class="danger" onclick="deleteProgram('${p.id}')">Remove</button></h3>
+      ${p.url?`<div class="hint"><a href="${esc(p.url)}" target="_blank" style="color:var(--accent);">${esc(p.url)}</a></div>`:''}
+      ${p.scope?`<div class="section-title">In scope</div><pre class="report" style="max-height:120px;">${esc(p.scope)}</pre>`:''}
+      ${p.out?`<div class="section-title">Out of scope / restrictions</div><pre class="report" style="max-height:120px;">${esc(p.out)}</pre>`:''}
+      ${p.reward?`<div class="section-title">Rewards</div><div class="sub" style="margin:0;">${esc(p.reward)}</div>`:''}
+      <div class="btnbar">
+        <button class="secondary" id="planbtn-${p.id}" onclick="generatePlan('${p.id}')">${p.aiPlan ? 'Regenerate AI Testing Plan' : 'Generate AI Testing Plan'}</button>
+      </div>
+      ${p.aiPlan ? `<div class="section-title">AI-suggested testing plan</div><pre class="report">${esc(p.aiPlan)}</pre>` : ''}
+    </div>`).join('');
+}
+
+/* ---------- AI PLANNING (Gemini) ---------- */
+let settings = LS.get('bb_settings', {key:'', model:'gemini-2.0-flash'});
+function hydrateSettings(){
+  document.getElementById('geminiKey').value = settings.key || '';
+  document.getElementById('geminiModel').value = settings.model || 'gemini-2.0-flash';
+}
+function saveSettings(){
+  settings.key = document.getElementById('geminiKey').value.trim();
+  settings.model = document.getElementById('geminiModel').value.trim() || 'gemini-2.0-flash';
+  LS.set('bb_settings', settings);
+  toast('Saved — key stays in this browser only');
+}
+async function generatePlan(programId){
+  const p = programs.find(x=>x.id===programId); if(!p) return;
+  if(!settings.key){ toast('Add your Gemini API key above first'); return; }
+  const btn = document.getElementById('planbtn-'+programId);
+  const origText = btn.textContent;
+  btn.textContent = 'Thinking...'; btn.disabled = true;
+  const categories = PLAYBOOK.map(c=>`- ${c.name}`).join('\n');
+  const prompt = `You are helping a bug bounty hunter plan MANUAL testing on an authorized HackerOne program. Do not write exploit code, scanner scripts, or ready-to-fire payload strings. Your job is purely to help prioritize and plan.
+
+Program: ${p.name}
+In-scope assets:
+${p.scope || '(none listed)'}
+
+Out-of-scope / restrictions:
+${p.out || '(none listed)'}
+
+Available manual testing categories in this hunter's playbook:
+${categories}
+
+Based on the scope and restrictions above, produce a short, prioritized testing plan:
+1. Which 3-4 playbook categories are most likely to be fruitful for THIS scope, and why (reason from the asset types/names given, e.g. "api." subdomains suggest IDOR/auth focus, file-upload-sounding features suggest injection/SSRF, etc.)
+2. For each prioritized category, 1-2 specific starting points tied to the named assets (e.g. "check /api endpoints under api.acme.com for object-ID based authorization issues") — describe WHERE to look and WHAT to check, not literal attack payloads.
+3. Flag anything in the out-of-scope/restrictions notes the hunter should be careful not to violate (e.g. no automated scanning, excluded subdomains).
+4. Keep it under 300 words, plain text, no markdown headers needed.`;
+
+  try{
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(settings.key)}`;
+    const res = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ contents:[{ parts:[{ text: prompt }] }] })
+    });
+    const data = await res.json();
+    if(!res.ok){
+      throw new Error((data && data.error && data.error.message) || `Request failed (${res.status})`);
+    }
+    const text = data?.candidates?.[0]?.content?.parts?.map(x=>x.text).join('') || '(No response text returned.)';
+    p.aiPlan = text;
+    LS.set('bb_programs', programs);
+    renderPrograms();
+    toast('Plan generated');
+  }catch(e){
+    toast('Gemini request failed — see plan area for details');
+    p.aiPlan = `Request failed: ${e.message}\n\nCheck: is the API key correct? Is the model name current? Open the browser console for more detail.`;
+    LS.set('bb_programs', programs);
+    renderPrograms();
+  }finally{
+    if(document.getElementById('planbtn-'+programId)) { /* re-rendered already */ }
+  }
+}
+function populateProgramSelect(){
+  const sel = document.getElementById('fProgram');
+  sel.innerHTML = '<option value="">—</option>' + programs.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+}
+
+/* ---------- PLAYBOOK ---------- */
+const PLAYBOOK = [
+  { key:'idor', name:'IDOR / Broken Access Control', items:[
+    {t:'Enumerate object-ID endpoints', d:'Find endpoints that take an ID in the path, query string or body — user ID, order ID, invoice ID, file ID, message ID.'},
+    {t:'Horizontal privilege test', d:'While authenticated as User A, request/modify an object belonging to User B by swapping the ID. Check GET, PUT, PATCH and DELETE separately — write-access IDOR is usually higher severity.'},
+    {t:'Vertical privilege test', d:'Access admin-only or staff-only endpoints/object IDs from a low-privilege account.'},
+    {t:'No-auth / stale-token test', d:'Repeat the same requests with no auth token, and with an expired or revoked token.'},
+    {t:'Check hidden API surface', d:'Mobile apps and internal API versions often share the same backend with weaker checks — test them separately from the main web UI.'},
+  ]},
+  { key:'auth', name:'Authentication & Session Management', items:[
+    {t:'Password reset flow', d:'Check token entropy/length, whether the token can be reused, whether it expires, and whether the reset link host can be manipulated (Host header injection).'},
+    {t:'Session fixation', d:'Check whether the session identifier changes after a successful login.'},
+    {t:'JWT review', d:'If JWTs are used: test alg:none acceptance, weak/guessable signing secret, and whether expiry (exp) is actually enforced server-side.'},
+    {t:'MFA bypass via API', d:'Look for an API endpoint that completes login without the MFA step the web UI enforces.'},
+    {t:'Rate limiting / lockout', d:'Test whether login and OTP endpoints are rate-limited or lock out after repeated failures.'},
+  ]},
+  { key:'xss', name:'Cross-Site Scripting (XSS)', items:[
+    {t:'Map reflected inputs', d:'List every input field and URL parameter whose value is echoed back in the page.'},
+    {t:'Stored contexts', d:'Test profile fields, comments, file names, support-ticket subjects — anywhere user content is saved and later displayed to someone else.'},
+    {t:'DOM-based sinks', d:'Check client-side JS that reads location.hash, document.URL, or postMessage data and writes it into the DOM (innerHTML, document.write, etc.).'},
+    {t:'Context-matched payloads', d:'Match the payload to the sink: HTML body vs. HTML attribute vs. JS string vs. URL context each need different breakout characters.'},
+    {t:'Note CSP interaction', d:'Record whether a Content-Security-Policy is present and whether your payload is blocked by it or still executes — this affects severity.'},
+  ]},
+  { key:'ssrf', name:'Server-Side Request Forgery (SSRF)', items:[
+    {t:'Find server-side fetchers', d:'Look for features that fetch a URL on the server: webhooks, "import from URL", PDF/screenshot generators, link-preview or image-proxy features.'},
+    {t:'Internal targets', d:'Try pointing the feature at 127.0.0.1, internal hostnames, and cloud metadata endpoints (e.g. 169.254.169.254).'},
+    {t:'Filter bypasses', d:'If a naive hostname/IP filter is in place, try redirects, DNS rebinding, and alternate IP encodings (decimal/octal/IPv6).'},
+    {t:'Blind vs non-blind', d:'Note whether the response from the fetched URL is reflected back to you (non-blind) or not (blind, needs an out-of-band listener).'},
+  ]},
+  { key:'logic', name:'Business Logic Flaws', items:[
+    {t:'Map the intended flow', d:'Write out the steps the feature is supposed to enforce in order (e.g. add to cart → apply coupon → pay → confirm).'},
+    {t:'Reorder / skip / repeat steps', d:'Try skipping a step (e.g. confirming an order without paying), repeating a one-time action (reusing a coupon code, redeeming a gift card twice), or submitting the same request twice.'},
+    {t:'Boundary values', d:'Try negative numbers, zero, and very large values in quantity, price, discount, or balance fields.'},
+    {t:'Race conditions', d:'For actions meant to happen exactly once (redeem code, withdraw funds, claim a reward), fire several requests at the same time and see if it executes more than once.'},
+    {t:'Server-side enforcement', d:'Check whether pricing/validation enforced in the client JS is also enforced server-side.'},
+  ]},
+  { key:'infodisc', name:'Information Disclosure', items:[
+    {t:'Verbose errors', d:'Trigger errors (malformed input, wrong content-type) and check for stack traces or internal paths in the response.'},
+    {t:'Exposed files/paths', d:'Check common sensitive paths: /.git/, /.env, backup files (.bak, .zip, ~), left-open admin or debug panels.'},
+    {t:'API over-fetching', d:'Compare what the UI displays vs. the raw API response — look for extra fields like password hashes, internal notes, or other users\' data in the payload.'},
+    {t:'Client-side secrets', d:'Search JS bundles served to the browser for hardcoded API keys, tokens, or internal URLs.'},
+  ]},
+  { key:'injection', name:'Injection (SQLi, Command, etc.)', items:[
+    {t:'Identify query-touching params', d:'Focus on search, filter, and sort parameters, which are most often concatenated into backend queries.'},
+    {t:'Non-destructive probes first', d:'Start with single-quote / boolean-based tests to confirm a query is affected before anything more invasive; always stay within program rules and avoid destructive payloads.'},
+    {t:'Time-based for blind cases', d:'If no error or content difference is visible, use time-delay payloads to confirm blind injection.'},
+    {t:'Command injection surfaces', d:'Check features that call external binaries server-side — file conversion, image processing, PDF generation — for shell metacharacter handling.'},
+    {t:'Respect scope and rate limits', d:'Injection testing can be noisy on shared infrastructure — throttle requests and stop at proof-of-concept, do not attempt to exfiltrate real data.'},
+  ]},
+];
+let pbState = LS.get('bb_playbook', {});
+function renderPlaybook(){
+  const el = document.getElementById('playbookList');
+  el.innerHTML = PLAYBOOK.map(cat=>{
+    const items = cat.items.map((it,i)=>{
+      const sKey = cat.key+'_'+i;
+      const st = pbState[sKey] || {checked:false, note:''};
+      return `
+      <div class="item">
+        <input type="checkbox" ${st.checked?'checked':''} onchange="pbToggle('${sKey}', this.checked)">
+        <div class="item-body">
+          <div class="item-title">${esc(it.t)}</div>
+          <div class="item-desc">${esc(it.d)}</div>
+          <textarea class="note" placeholder="Notes / what you found..." onblur="pbNote('${sKey}', this.value)">${esc(st.note)}</textarea>
+        </div>
+      </div>`;
+    }).join('');
+    const doneCount = cat.items.filter((_,i)=> (pbState[cat.key+'_'+i]||{}).checked).length;
+    return `
+    <div class="cat">
+      <div class="cat-head" onclick="this.nextElementSibling.classList.toggle('open')">
+        <b>${esc(cat.name)}</b>
+        <span class="prog">${doneCount}/${cat.items.length} checked</span>
+      </div>
+      <div class="cat-body">${items}</div>
+    </div>`;
+  }).join('');
+}
+function pbToggle(key, checked){
+  pbState[key] = pbState[key] || {checked:false, note:''};
+  pbState[key].checked = checked;
+  LS.set('bb_playbook', pbState);
+  renderPlaybook(); renderOverview();
+}
+function pbNote(key, note){
+  pbState[key] = pbState[key] || {checked:false, note:''};
+  pbState[key].note = note;
+  LS.set('bb_playbook', pbState);
+}
+
+/* ---------- SEVERITY (CVSS 3.1 base) ---------- */
+let metrics = {AV:null,AC:null,PR:null,UI:null,S:null,C:null,I:null,A:null};
+document.querySelectorAll('.pill-row').forEach(row=>{
+  row.querySelectorAll('.pill').forEach(p=>{
+    p.addEventListener('click', ()=>{
+      row.querySelectorAll('.pill').forEach(x=>x.classList.remove('sel'));
+      p.classList.add('sel');
+      metrics[row.dataset.metric] = p.dataset.v;
+      computeScore();
+    });
+  });
+});
+function computeScore(){
+  const m = metrics;
+  if(Object.values(m).some(v=>v===null)){
+    document.getElementById('scoreNum').textContent='—';
+    document.getElementById('scoreLabel').textContent='Select all metrics';
+    document.getElementById('scoreVector').textContent='';
+    return null;
+  }
+  const AV={N:.85,A:.62,L:.55,P:.2}[m.AV];
+  const AC={L:.77,H:.44}[m.AC];
+  const PR = m.S==='C' ? {N:.85,L:.68,H:.5}[m.PR] : {N:.85,L:.62,H:.27}[m.PR];
+  const UI={N:.85,R:.62}[m.UI];
+  const CIA={H:.56,L:.22,N:0};
+  const Cc=CIA[m.C], Ic=CIA[m.I], Ac=CIA[m.A];
+  const ISC = 1 - ((1-Cc)*(1-Ic)*(1-Ac));
+  let impact;
+  if(m.S==='U'){ impact = 6.42*ISC; } else { impact = 7.52*(ISC-0.029) - 3.25*Math.pow(ISC-0.02,15); }
+  const exploitability = 8.22*AV*AC*PR*UI;
+  let base;
+  if(impact<=0){ base=0; }
+  else if(m.S==='U'){ base = roundup(Math.min(impact+exploitability,10)); }
+  else { base = roundup(Math.min(1.08*(impact+exploitability),10)); }
+  let label, cls;
+  if(base===0){label='None'; cls='b-info';}
+  else if(base<4){label='Low'; cls='b-low';}
+  else if(base<7){label='Medium'; cls='b-med';}
+  else if(base<9){label='High'; cls='b-high';}
+  else {label='Critical'; cls='b-crit';}
+  document.getElementById('scoreNum').textContent = base.toFixed(1);
+  document.getElementById('scoreNum').style.color = `var(--${cls.replace('b-','')})`;
+  document.getElementById('scoreLabel').textContent = label;
+  const vec = `CVSS:3.1/AV:${m.AV}/AC:${m.AC}/PR:${m.PR}/UI:${m.UI}/S:${m.S}/C:${m.C}/I:${m.I}/A:${m.A}`;
+  document.getElementById('scoreVector').textContent = vec;
+  return {score:base, label, vector:vec};
+}
+function roundup(n){ return Math.ceil(n*10)/10; }
+
+/* ---------- FINDINGS ---------- */
+let findings = LS.get('bb_findings', []);
+let editingId = null;
+function resetFindingForm(){
+  editingId = null;
+  ['fTitle','fAsset','fSummary','fSteps','fImpact','fEvidence'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fProgram').value='';
+  document.getElementById('fClass').selectedIndex=0;
+  document.getElementById('fStatus').selectedIndex=0;
+  document.querySelectorAll('.pill-row .pill').forEach(p=>p.classList.remove('sel'));
+  metrics = {AV:null,AC:null,PR:null,UI:null,S:null,C:null,I:null,A:null};
+  computeScore();
+  document.getElementById('findFormTitle').textContent='Log a finding';
+}
+function saveFinding(){
+  const title = document.getElementById('fTitle').value.trim();
+  if(!title){ toast('Title required'); return; }
+  const sc = computeScore();
+  const rec = {
+    id: editingId || uid(),
+    title,
+    programId: document.getElementById('fProgram').value,
+    asset: document.getElementById('fAsset').value.trim(),
+    vclass: document.getElementById('fClass').value,
+    summary: document.getElementById('fSummary').value.trim(),
+    steps: document.getElementById('fSteps').value.trim(),
+    impact: document.getElementById('fImpact').value.trim(),
+    evidence: document.getElementById('fEvidence').value.trim(),
+    status: document.getElementById('fStatus').value,
+    score: sc ? sc.score : null,
+    severity: sc ? sc.label : 'Unscored',
+    vector: sc ? sc.vector : '',
+    created: editingId ? (findings.find(f=>f.id===editingId)||{}).created || Date.now() : Date.now()
+  };
+  if(editingId){ findings = findings.map(f=>f.id===editingId?rec:f); }
+  else { findings.push(rec); }
+  LS.set('bb_findings', findings);
+  resetFindingForm();
+  renderFindings(); renderOverview();
+  toast('Finding saved');
+}
+function editFinding(id){
+  const f = findings.find(x=>x.id===id); if(!f) return;
+  editingId = id;
+  document.getElementById('fTitle').value=f.title;
+  document.getElementById('fProgram').value=f.programId||'';
+  document.getElementById('fAsset').value=f.asset||'';
+  document.getElementById('fClass').value=f.vclass;
+  document.getElementById('fSummary').value=f.summary||'';
+  document.getElementById('fSteps').value=f.steps||'';
+  document.getElementById('fImpact').value=f.impact||'';
+  document.getElementById('fEvidence').value=f.evidence||'';
+  document.getElementById('fStatus').value=f.status;
+  if(f.vector){
+    const parts = f.vector.replace('CVSS:3.1/','').split('/');
+    parts.forEach(p=>{
+      const [k,v] = p.split(':');
+      metrics[k]=v;
+      document.querySelectorAll(`.pill-row[data-metric="${k}"] .pill`).forEach(pl=>{
+        pl.classList.toggle('sel', pl.dataset.v===v);
+      });
+    });
+    computeScore();
+  }
+  document.getElementById('findFormTitle').textContent='Edit finding';
+  document.getElementById('tab-findings').scrollIntoView({behavior:'smooth'});
+}
+function deleteFinding(id){
+  if(!confirm('Delete this finding?')) return;
+  findings = findings.filter(f=>f.id!==id);
+  LS.set('bb_findings', findings);
+  renderFindings(); renderOverview();
+}
+function sevRank(s){ return {Critical:4,High:3,Medium:2,Low:1,Unscored:0,None:0}[s] ?? 0; }
+function badgeClass(sev){
+  return {Critical:'b-crit',High:'b-high',Medium:'b-med',Low:'b-low'}[sev] || 'b-info';
+}
+function renderFindings(){
+  const el = document.getElementById('findingList');
+  if(!findings.length){ el.innerHTML = '<div class="empty">No findings logged yet.</div>'; return; }
+  const sorted = [...findings].sort((a,b)=> sevRank(b.severity)-sevRank(a.severity) || b.created-a.created);
+  const progName = id => (programs.find(p=>p.id===id)||{}).name || '—';
+  el.innerHTML = `<div class="card" style="padding:0;"><table>
+    <tr><th>Severity</th><th>Title</th><th>Class</th><th>Program</th><th>Status</th><th></th></tr>
+    ${sorted.map(f=>`
+      <tr class="findrow" onclick="editFinding('${f.id}')">
+        <td><span class="badge ${badgeClass(f.severity)}">${f.severity}${f.score?' '+f.score.toFixed(1):''}</span></td>
+        <td>${esc(f.title)}</td>
+        <td>${esc(f.vclass)}</td>
+        <td>${esc(progName(f.programId))}</td>
+        <td><span class="badge b-status">${esc(f.status)}</span></td>
+        <td onclick="event.stopPropagation()"><button class="danger" onclick="deleteFinding('${f.id}')">Delete</button></td>
+      </tr>`).join('')}
+  </table></div>`;
+}
+
+/* ---------- REPORT BUILDER ---------- */
+function populateReportSelect(){
+  const sel = document.getElementById('rFindingSelect');
+  const confirmedFirst = [...findings].sort((a,b)=> sevRank(b.severity)-sevRank(a.severity));
+  sel.innerHTML = '<option value="">— choose a finding —</option>' +
+    confirmedFirst.map(f=>`<option value="${f.id}">[${f.severity}] ${esc(f.title)}</option>`).join('');
+}
+function renderReport(){
+  const id = document.getElementById('rFindingSelect').value;
+  const card = document.getElementById('reportCard');
+  if(!id){ card.style.display='none'; return; }
+  const f = findings.find(x=>x.id===id);
+  const prog = programs.find(p=>p.id===f.programId);
+  const md = `# ${f.title}
+
+**Severity:** ${f.severity}${f.score?` (CVSS 3.1 Base Score: ${f.score.toFixed(1)})`:''}
+${f.vector?`**Vector:** \`${f.vector}\`\n`:''}**Weakness class:** ${f.vclass}
+**Affected asset:** ${f.asset || '(not specified)'}
+**Program:** ${prog ? prog.name : '(not specified)'}
+
+## Summary
+${f.summary || '(add a 1-2 sentence summary of the issue)'}
+
+## Steps to Reproduce
+${f.steps || '(add numbered reproduction steps)'}
+
+## Impact
+${f.impact || '(explain concretely what an attacker could do with this, and who/what is affected)'}
+
+## Supporting Evidence
+${f.evidence || '(attach/reference request & response captures, screenshots, or a PoC here)'}
+
+## Suggested Remediation
+(brief suggestion — e.g. enforce authorization checks server-side on every object-ID lookup, validate/allowlist redirect targets, etc. Tailor to the specific root cause.)
+
+---
+*Drafted for submission to ${prog ? prog.name : 'the program'} via HackerOne. Review against the program's current policy before submitting.*`;
+  document.getElementById('reportOutput').textContent = md;
+  card.style.display='block';
+}
+function copyReport(){
+  const txt = document.getElementById('reportOutput').textContent;
+  navigator.clipboard.writeText(txt).then(()=>toast('Copied to clipboard')).catch(()=>toast('Copy failed — select and copy manually'));
+}
+
+/* ---------- OVERVIEW ---------- */
+function renderOverview(){
+  const crit = findings.filter(f=>f.severity==='Critical').length;
+  const high = findings.filter(f=>f.severity==='High').length;
+  const confirmed = findings.filter(f=>f.status==='Confirmed').length;
+  const paid = findings.filter(f=>f.status==='Resolved / Paid').length;
+  let totalItems=0, doneItems=0;
+  PLAYBOOK.forEach(cat=>cat.items.forEach((_,i)=>{ totalItems++; if((pbState[cat.key+'_'+i]||{}).checked) doneItems++; }));
+  const el = document.getElementById('statGrid');
+  el.innerHTML = `
+    <div class="stat"><div class="n">${programs.length}</div><div class="l">Programs tracked</div></div>
+    <div class="stat"><div class="n" style="color:var(--crit)">${crit}</div><div class="l">Critical findings</div></div>
+    <div class="stat"><div class="n" style="color:var(--high)">${high}</div><div class="l">High findings</div></div>
+    <div class="stat"><div class="n">${findings.length}</div><div class="l">Total findings</div></div>
+    <div class="stat"><div class="n">${confirmed}</div><div class="l">Confirmed, not yet reported</div></div>
+    <div class="stat"><div class="n">${paid}</div><div class="l">Resolved / Paid</div></div>
+    <div class="stat"><div class="n">${doneItems}/${totalItems}</div><div class="l">Playbook checks completed</div></div>
+  `;
+}
+
+function esc(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- init ---------- */
+hydrateSettings(); renderPrograms(); populateProgramSelect(); renderPlaybook(); renderFindings(); renderOverview();
+</script>
+</body>
+</html>
